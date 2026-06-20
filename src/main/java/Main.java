@@ -7,12 +7,18 @@ public class Main {
 
          while(true){
          System.out.print("$ ");
-         String command = sc.nextLine();
+         String input = sc.nextLine();
 
-         if(command.equals("exit")){
-            break;
-         }
 
+            if (input.equals("exit")) {
+                break;
+            } else if (input.startsWith("echo ")) {
+                System.out.println(input.substring(5));
+            } else if (input.equals("echo")) {
+                System.out.println(); // echo with no arguments
+            } else {
+                System.out.println(input + ": command not found");
+            }
          System.out.println(command+": command not found");
          }
     }
