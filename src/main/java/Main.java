@@ -19,7 +19,6 @@ public class Main {
             } else {
                 System.out.println(input + ": command not found");
             }
-         System.out.println(input+": command not found");
          }
     }
 }
