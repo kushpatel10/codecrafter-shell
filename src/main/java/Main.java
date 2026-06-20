@@ -9,10 +9,10 @@ public class Main {
          System.out.print("$ ");
          String command = sc.nextLine();
 
-         if(command=="exit"){
+         if(command.equals("exit")){
             break;
          }
-         
+
          System.out.println(command+": command not found");
          }
     }
