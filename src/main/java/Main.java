@@ -21,18 +21,34 @@ public class Main {
 
             List<ArgToken> tokens = parseArguments(input);
             String redirectOutFile = null;
+            boolean appendOut = false;
             String redirectErrFile = null;
+            boolean appendErr = false;
             List<String> cleanArgs = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 ArgToken token = tokens.get(i);
-                if (!token.quoted && (token.text.equals(">") || token.text.equals("1>"))) {
+                if (!token.quoted && (token.text.equals(">>") || token.text.equals("1>>"))) {
                     if (i + 1 < tokens.size()) {
                         redirectOutFile = tokens.get(i + 1).text;
+                        appendOut = true;
+                        i++;
+                    }
+                } else if (!token.quoted && (token.text.equals(">") || token.text.equals("1>"))) {
+                    if (i + 1 < tokens.size()) {
+                        redirectOutFile = tokens.get(i + 1).text;
+                        appendOut = false;
+                        i++;
+                    }
+                } else if (!token.quoted && token.text.equals("2>>")) {
+                    if (i + 1 < tokens.size()) {
+                        redirectErrFile = tokens.get(i + 1).text;
+                        appendErr = true;
                         i++;
                     }
                 } else if (!token.quoted && token.text.equals("2>")) {
                     if (i + 1 < tokens.size()) {
                         redirectErrFile = tokens.get(i + 1).text;
+                        appendErr = false;
                         i++;
                     }
                 } else {
@@ -57,7 +73,7 @@ public class Main {
                     if (parent != null && !parent.exists()) {
                         parent.mkdirs();
                     }
-                    fileOut = new PrintStream(new FileOutputStream(file));
+                    fileOut = new PrintStream(new FileOutputStream(file, appendOut));
                     System.setOut(fileOut);
                 }
                 if (redirectErrFile != null) {
@@ -66,7 +82,7 @@ public class Main {
                     if (parent != null && !parent.exists()) {
                         parent.mkdirs();
                     }
-                    fileErr = new PrintStream(new FileOutputStream(file));
+                    fileErr = new PrintStream(new FileOutputStream(file, appendErr));
                     System.setErr(fileErr);
                 }
 
@@ -130,12 +146,22 @@ public class Main {
                             ProcessBuilder pb = new ProcessBuilder(cleanArgs);
                             pb.directory(new File(System.getProperty("user.dir")));
                             if (redirectOutFile != null) {
-                                pb.redirectOutput(new File(redirectOutFile));
+                                File file = new File(redirectOutFile);
+                                if (appendOut) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                                } else {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.to(file));
+                                }
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             if (redirectErrFile != null) {
-                                pb.redirectError(new File(redirectErrFile));
+                                File file = new File(redirectErrFile);
+                                if (appendErr) {
+                                    pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                                } else {
+                                    pb.redirectError(ProcessBuilder.Redirect.to(file));
+                                }
                             } else {
                                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             }
