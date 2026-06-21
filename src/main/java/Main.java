@@ -7,6 +7,21 @@ import java.util.Scanner;
 
 public class Main {
     private static int jobCounter = 1;
+    private static final List<Job> jobsList = new ArrayList<>();
+
+    private static class Job {
+        int id;
+        long pid;
+        String command;
+        String status;
+
+        Job(int id, long pid, String command, String status) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
@@ -139,6 +154,17 @@ public class Main {
                         System.err.println("cd: " + targetDir + ": No such file or directory");
                     }
                 } else if (command.equals("jobs")) {
+                    for (int i = 0; i < jobsList.size(); i++) {
+                        Job job = jobsList.get(i);
+                        char marker = ' ';
+                        if (i == jobsList.size() - 1) {
+                            marker = '+';
+                        } else if (i == jobsList.size() - 2) {
+                            marker = '-';
+                        }
+                        String statusField = String.format("%-24s", job.status);
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusField + job.command);
+                    }
                 } else if (command.equals("type")) {
                     String targetCmd = cleanArgs.size() > 1 ? cleanArgs.get(1) : "";
                     if (isBuiltin(targetCmd)) {
@@ -181,6 +207,7 @@ public class Main {
                             Process process = pb.start();
                             if (background) {
                                 System.out.println("[" + jobCounter + "] " + process.pid());
+                                jobsList.add(new Job(jobCounter, process.pid(), input, "Running"));
                                 jobCounter++;
                             } else {
                                 process.waitFor();
