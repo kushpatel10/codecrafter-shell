@@ -14,12 +14,14 @@ public class Main {
         long pid;
         String command;
         String status;
+        Process process;
 
-        Job(int id, long pid, String command, String status) {
+        Job(int id, long pid, String command, String status, Process process) {
             this.id = id;
             this.pid = pid;
             this.command = command;
             this.status = status;
+            this.process = process;
         }
     }
 
@@ -154,6 +156,11 @@ public class Main {
                         System.err.println("cd: " + targetDir + ": No such file or directory");
                     }
                 } else if (command.equals("jobs")) {
+                    for (Job job : jobsList) {
+                        if (job.status.equals("Running") && job.process != null && !job.process.isAlive()) {
+                            job.status = "Done";
+                        }
+                    }
                     for (int i = 0; i < jobsList.size(); i++) {
                         Job job = jobsList.get(i);
                         char marker = ' ';
@@ -162,9 +169,16 @@ public class Main {
                         } else if (i == jobsList.size() - 2) {
                             marker = '-';
                         }
+                        String displayCommand = job.command;
+                        if (job.status.equals("Done")) {
+                            if (displayCommand.endsWith("&")) {
+                                displayCommand = displayCommand.substring(0, displayCommand.length() - 1).trim();
+                            }
+                        }
                         String statusField = String.format("%-24s", job.status);
-                        System.out.println("[" + job.id + "]" + marker + "  " + statusField + job.command);
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusField + displayCommand);
                     }
+                    jobsList.removeIf(job -> job.status.equals("Done"));
                 } else if (command.equals("type")) {
                     String targetCmd = cleanArgs.size() > 1 ? cleanArgs.get(1) : "";
                     if (isBuiltin(targetCmd)) {
@@ -205,11 +219,11 @@ public class Main {
                             }
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             Process process = pb.start();
-                            if (background) {
-                                System.out.println("[" + jobCounter + "] " + process.pid());
-                                jobsList.add(new Job(jobCounter, process.pid(), input, "Running"));
-                                jobCounter++;
-                            } else {
+                             if (background) {
+                                 System.out.println("[" + jobCounter + "] " + process.pid());
+                                 jobsList.add(new Job(jobCounter, process.pid(), input, "Running", process));
+                                 jobCounter++;
+                             } else {
                                 process.waitFor();
                             }
                         } catch (Exception e) {
