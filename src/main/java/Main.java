@@ -24,6 +24,22 @@ public class Main {
         }
     }
 
+    private static class PipelineCommand {
+        List<String> cleanArgs;
+        String redirectOutFile;
+        boolean appendOut;
+        String redirectErrFile;
+        boolean appendErr;
+
+        PipelineCommand(List<String> cleanArgs, String redirectOutFile, boolean appendOut, String redirectErrFile, boolean appendErr) {
+            this.cleanArgs = cleanArgs;
+            this.redirectOutFile = redirectOutFile;
+            this.appendOut = appendOut;
+            this.redirectErrFile = redirectErrFile;
+            this.appendErr = appendErr;
+        }
+    }
+
     private static void reapBackgroundJobs() {
         if (jobsList.isEmpty()) {
             return;
@@ -90,43 +106,147 @@ public class Main {
                 }
             }
 
+            List<List<ArgToken>> pipelineTokensList = new ArrayList<>();
+            List<ArgToken> currentCommandTokens = new ArrayList<>();
+            for (ArgToken token : tokens) {
+                if (!token.quoted && token.text.equals("|")) {
+                    pipelineTokensList.add(currentCommandTokens);
+                    currentCommandTokens = new ArrayList<>();
+                } else {
+                    currentCommandTokens.add(token);
+                }
+            }
+            pipelineTokensList.add(currentCommandTokens);
+
+            List<PipelineCommand> pipelineCommands = new ArrayList<>();
+            for (List<ArgToken> cmdTokens : pipelineTokensList) {
+                String rOutFile = null;
+                boolean appOut = false;
+                String rErrFile = null;
+                boolean appErr = false;
+                List<String> cArgs = new ArrayList<>();
+                for (int i = 0; i < cmdTokens.size(); i++) {
+                    ArgToken token = cmdTokens.get(i);
+                    if (!token.quoted && (token.text.equals(">>") || token.text.equals("1>>"))) {
+                        if (i + 1 < cmdTokens.size()) {
+                            rOutFile = cmdTokens.get(i + 1).text;
+                            appOut = true;
+                            i++;
+                        }
+                    } else if (!token.quoted && (token.text.equals(">") || token.text.equals("1>"))) {
+                        if (i + 1 < cmdTokens.size()) {
+                            rOutFile = cmdTokens.get(i + 1).text;
+                            appOut = false;
+                            i++;
+                        }
+                    } else if (!token.quoted && token.text.equals("2>>")) {
+                        if (i + 1 < cmdTokens.size()) {
+                            rErrFile = cmdTokens.get(i + 1).text;
+                            appErr = true;
+                            i++;
+                        }
+                    } else if (!token.quoted && token.text.equals("2>")) {
+                        if (i + 1 < cmdTokens.size()) {
+                            rErrFile = cmdTokens.get(i + 1).text;
+                            appErr = false;
+                            i++;
+                        }
+                    } else {
+                        cArgs.add(token.text);
+                    }
+                }
+                pipelineCommands.add(new PipelineCommand(cArgs, rOutFile, appOut, rErrFile, appErr));
+            }
+
+            if (pipelineCommands.isEmpty() || pipelineCommands.get(0).cleanArgs.isEmpty()) {
+                continue;
+            }
+
+            boolean isPipeline = pipelineCommands.size() > 1;
+            List<String> cleanArgs = null;
             String redirectOutFile = null;
             boolean appendOut = false;
             String redirectErrFile = null;
             boolean appendErr = false;
-            List<String> cleanArgs = new ArrayList<>();
-            for (int i = 0; i < tokens.size(); i++) {
-                ArgToken token = tokens.get(i);
-                if (!token.quoted && (token.text.equals(">>") || token.text.equals("1>>"))) {
-                    if (i + 1 < tokens.size()) {
-                        redirectOutFile = tokens.get(i + 1).text;
-                        appendOut = true;
-                        i++;
-                    }
-                } else if (!token.quoted && (token.text.equals(">") || token.text.equals("1>"))) {
-                    if (i + 1 < tokens.size()) {
-                        redirectOutFile = tokens.get(i + 1).text;
-                        appendOut = false;
-                        i++;
-                    }
-                } else if (!token.quoted && token.text.equals("2>>")) {
-                    if (i + 1 < tokens.size()) {
-                        redirectErrFile = tokens.get(i + 1).text;
-                        appendErr = true;
-                        i++;
-                    }
-                } else if (!token.quoted && token.text.equals("2>")) {
-                    if (i + 1 < tokens.size()) {
-                        redirectErrFile = tokens.get(i + 1).text;
-                        appendErr = false;
-                        i++;
-                    }
-                } else {
-                    cleanArgs.add(token.text);
-                }
+
+            if (!isPipeline) {
+                PipelineCommand plc = pipelineCommands.get(0);
+                cleanArgs = plc.cleanArgs;
+                redirectOutFile = plc.redirectOutFile;
+                appendOut = plc.appendOut;
+                redirectErrFile = plc.redirectErrFile;
+                appendErr = plc.appendErr;
             }
 
-            if (cleanArgs.isEmpty()) {
+            if (isPipeline) {
+                try {
+                    List<ProcessBuilder> builders = new ArrayList<>();
+                    for (int i = 0; i < pipelineCommands.size(); i++) {
+                        PipelineCommand plc = pipelineCommands.get(i);
+                        String plcPath = getExecutablePath(plc.cleanArgs.get(0));
+                        if (plcPath == null) {
+                            System.err.println(plc.cleanArgs.get(0) + ": command not found");
+                            builders.clear();
+                            break;
+                        }
+                        ProcessBuilder pb = new ProcessBuilder(plc.cleanArgs);
+                        pb.directory(new File(System.getProperty("user.dir")));
+
+                        if (i == 0) {
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        if (i == pipelineCommands.size() - 1) {
+                            if (plc.redirectOutFile != null) {
+                                File file = new File(plc.redirectOutFile);
+                                if (plc.appendOut) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                                } else {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.to(file));
+                                }
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+                        }
+
+                        if (plc.redirectErrFile != null) {
+                            File file = new File(plc.redirectErrFile);
+                            if (plc.appendErr) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.to(file));
+                            }
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        builders.add(pb);
+                    }
+
+                    if (!builders.isEmpty()) {
+                        List<Process> processes = ProcessBuilder.startPipeline(builders);
+                        if (background) {
+                            int nextJobId = 1;
+                            if (!jobsList.isEmpty()) {
+                                int maxId = 0;
+                                for (Job job : jobsList) {
+                                    if (job.id > maxId) {
+                                        maxId = job.id;
+                                    }
+                                }
+                                nextJobId = maxId + 1;
+                            }
+                            Process lastProcess = processes.get(processes.size() - 1);
+                            System.out.println("[" + nextJobId + "] " + lastProcess.pid());
+                            jobsList.add(new Job(nextJobId, lastProcess.pid(), input, "Running", lastProcess));
+                        } else {
+                            for (Process p : processes) {
+                                p.waitFor();
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                }
                 continue;
             }
 
