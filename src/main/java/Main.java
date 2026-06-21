@@ -36,7 +36,20 @@ public class Main {
                     }
                 }
             } else {
-                System.out.println(input + ": command not found");
+                String path = getExecutablePath(command);
+                if (path != null) {
+                    try {
+                        String[] cmdArgs = input.split("\\s+");
+                        ProcessBuilder pb = new ProcessBuilder(cmdArgs);
+                        pb.inheritIO();
+                        Process process = pb.start();
+                        process.waitFor();
+                    } catch (Exception e) {
+                        System.out.println(command + ": command not found");
+                    }
+                } else {
+                    System.out.println(command + ": command not found");
+                }
             }
         }
     }
@@ -46,6 +59,13 @@ public class Main {
     }
 
     private static String getExecutablePath(String command) {
+        if (command.contains("/") || command.contains(File.separator)) {
+            File file = new File(command);
+            if (file.exists() && file.canExecute() && file.isFile()) {
+                return file.getAbsolutePath();
+            }
+            return null;
+        }
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null) {
             return null;
