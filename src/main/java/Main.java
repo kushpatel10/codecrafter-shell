@@ -26,6 +26,14 @@ public class Main {
     }
 
     private static void reapBackgroundJobs() {
+        if (jobsList.isEmpty()) {
+            return;
+        }
+        try {
+            Thread.sleep(50);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         boolean anyDone = false;
         for (Job job : jobsList) {
             if (job.status.equals("Running") && job.process != null && !job.process.isAlive()) {
@@ -191,6 +199,13 @@ public class Main {
                         System.err.println("cd: " + targetDir + ": No such file or directory");
                     }
                 } else if (command.equals("jobs")) {
+                    if (!jobsList.isEmpty()) {
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
                     for (Job job : jobsList) {
                         if (job.status.equals("Running") && job.process != null && !job.process.isAlive()) {
                             job.status = "Done";
