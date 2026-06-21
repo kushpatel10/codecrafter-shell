@@ -23,6 +23,8 @@ public class Main {
                 break;
             } else if (command.equals("echo")) {
                 System.out.println(arg);
+            } else if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
             } else if (command.equals("type")) {
                 String targetCmd = arg.trim();
                 if (isBuiltin(targetCmd)) {
@@ -55,7 +57,7 @@ public class Main {
     }
 
     private static boolean isBuiltin(String cmd) {
-        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type");
+        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd");
     }
 
     private static String getExecutablePath(String command) {
