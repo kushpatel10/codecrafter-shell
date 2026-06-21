@@ -20,17 +20,19 @@ public class Main {
             }
 
             List<ArgToken> tokens = parseArguments(input);
-            if (tokens.isEmpty()) {
-                continue;
-            }
-
-            String redirectFile = null;
+            String redirectOutFile = null;
+            String redirectErrFile = null;
             List<String> cleanArgs = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 ArgToken token = tokens.get(i);
                 if (!token.quoted && (token.text.equals(">") || token.text.equals("1>"))) {
                     if (i + 1 < tokens.size()) {
-                        redirectFile = tokens.get(i + 1).text;
+                        redirectOutFile = tokens.get(i + 1).text;
+                        i++;
+                    }
+                } else if (!token.quoted && token.text.equals("2>")) {
+                    if (i + 1 < tokens.size()) {
+                        redirectErrFile = tokens.get(i + 1).text;
                         i++;
                     }
                 } else {
@@ -45,16 +47,27 @@ public class Main {
             String command = cleanArgs.get(0);
 
             PrintStream originalOut = System.out;
+            PrintStream originalErr = System.err;
             PrintStream fileOut = null;
+            PrintStream fileErr = null;
             try {
-                if (redirectFile != null) {
-                    File file = new File(redirectFile);
+                if (redirectOutFile != null) {
+                    File file = new File(redirectOutFile);
                     File parent = file.getParentFile();
                     if (parent != null && !parent.exists()) {
                         parent.mkdirs();
                     }
                     fileOut = new PrintStream(new FileOutputStream(file));
                     System.setOut(fileOut);
+                }
+                if (redirectErrFile != null) {
+                    File file = new File(redirectErrFile);
+                    File parent = file.getParentFile();
+                    if (parent != null && !parent.exists()) {
+                        parent.mkdirs();
+                    }
+                    fileErr = new PrintStream(new FileOutputStream(file));
+                    System.setErr(fileErr);
                 }
 
                 if (command.equals("exit")) {
@@ -96,7 +109,7 @@ public class Main {
                             System.setProperty("user.dir", dir.getAbsolutePath());
                         }
                     } else {
-                        System.out.println("cd: " + targetDir + ": No such file or directory");
+                        System.err.println("cd: " + targetDir + ": No such file or directory");
                     }
                 } else if (command.equals("type")) {
                     String targetCmd = cleanArgs.size() > 1 ? cleanArgs.get(1) : "";
@@ -116,20 +129,24 @@ public class Main {
                         try {
                             ProcessBuilder pb = new ProcessBuilder(cleanArgs);
                             pb.directory(new File(System.getProperty("user.dir")));
-                            if (redirectFile != null) {
-                                pb.redirectOutput(new File(redirectFile));
+                            if (redirectOutFile != null) {
+                                pb.redirectOutput(new File(redirectOutFile));
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
-                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            if (redirectErrFile != null) {
+                                pb.redirectError(new File(redirectErrFile));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             Process process = pb.start();
                             process.waitFor();
                         } catch (Exception e) {
-                            System.out.println(command + ": command not found");
+                            System.err.println(command + ": command not found");
                         }
                     } else {
-                        System.out.println(command + ": command not found");
+                        System.err.println(command + ": command not found");
                     }
                 }
             } catch (Exception e) {
@@ -137,6 +154,10 @@ public class Main {
                 if (fileOut != null) {
                     fileOut.close();
                     System.setOut(originalOut);
+                }
+                if (fileErr != null) {
+                    fileErr.close();
+                    System.setErr(originalErr);
                 }
             }
         }
