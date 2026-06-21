@@ -1,4 +1,6 @@
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -15,18 +17,27 @@ public class Main {
                 continue;
             }
 
-            String[] parts = input.split(" ", 2);
-            String command = parts[0];
-            String arg = parts.length > 1 ? parts[1] : "";
+            List<String> argsList = parseArguments(input);
+            if (argsList.isEmpty()) {
+                continue;
+            }
+
+            String command = argsList.get(0);
 
             if (command.equals("exit")) {
                 break;
             } else if (command.equals("echo")) {
-                System.out.println(arg);
+                for (int i = 1; i < argsList.size(); i++) {
+                    System.out.print(argsList.get(i));
+                    if (i < argsList.size() - 1) {
+                        System.out.print(" ");
+                    }
+                }
+                System.out.println();
             } else if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
             } else if (command.equals("cd")) {
-                String targetDir = arg.trim();
+                String targetDir = argsList.size() > 1 ? argsList.get(1) : "";
                 if (targetDir.isEmpty() || targetDir.equals("~")) {
                     targetDir = System.getenv("HOME");
                     if (targetDir == null) {
@@ -55,7 +66,7 @@ public class Main {
                     System.out.println("cd: " + targetDir + ": No such file or directory");
                 }
             } else if (command.equals("type")) {
-                String targetCmd = arg.trim();
+                String targetCmd = argsList.size() > 1 ? argsList.get(1) : "";
                 if (isBuiltin(targetCmd)) {
                     System.out.println(targetCmd + " is a shell builtin");
                 } else {
@@ -70,8 +81,7 @@ public class Main {
                 String path = getExecutablePath(command);
                 if (path != null) {
                     try {
-                        String[] cmdArgs = input.split("\\s+");
-                        ProcessBuilder pb = new ProcessBuilder(cmdArgs);
+                        ProcessBuilder pb = new ProcessBuilder(argsList);
                         pb.directory(new File(System.getProperty("user.dir")));
                         pb.inheritIO();
                         Process process = pb.start();
@@ -113,5 +123,41 @@ public class Main {
             }
         }
         return null;
+    }
+
+    private static List<String> parseArguments(String input) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder currentArg = null;
+        boolean inSingleQuotes = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                if (currentArg == null) {
+                    currentArg = new StringBuilder();
+                }
+            } else if (Character.isWhitespace(c)) {
+                if (inSingleQuotes) {
+                    currentArg.append(c);
+                } else {
+                    if (currentArg != null) {
+                        tokens.add(currentArg.toString());
+                        currentArg = null;
+                    }
+                }
+            } else {
+                if (currentArg == null) {
+                    currentArg = new StringBuilder();
+                }
+                currentArg.append(c);
+            }
+        }
+
+        if (currentArg != null) {
+            tokens.add(currentArg.toString());
+        }
+
+        return tokens;
     }
 }
