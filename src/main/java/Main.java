@@ -127,6 +127,7 @@ public class Main {
                     } else {
                         System.err.println("cd: " + targetDir + ": No such file or directory");
                     }
+                } else if (command.equals("jobs")) {
                 } else if (command.equals("type")) {
                     String targetCmd = cleanArgs.size() > 1 ? cleanArgs.get(1) : "";
                     if (isBuiltin(targetCmd)) {
@@ -190,7 +191,7 @@ public class Main {
     }
 
     private static boolean isBuiltin(String cmd) {
-        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd");
+        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd") || cmd.equals("jobs");
     }
 
     private static String getExecutablePath(String command) {
