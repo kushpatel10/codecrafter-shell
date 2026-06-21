@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
+    private static int jobCounter = 1;
+
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
 
@@ -20,6 +22,15 @@ public class Main {
             }
 
             List<ArgToken> tokens = parseArguments(input);
+            boolean background = false;
+            if (!tokens.isEmpty()) {
+                ArgToken last = tokens.get(tokens.size() - 1);
+                if (!last.quoted && last.text.equals("&")) {
+                    background = true;
+                    tokens.remove(tokens.size() - 1);
+                }
+            }
+
             String redirectOutFile = null;
             boolean appendOut = false;
             String redirectErrFile = null;
@@ -168,7 +179,12 @@ public class Main {
                             }
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             Process process = pb.start();
-                            process.waitFor();
+                            if (background) {
+                                System.out.println("[" + jobCounter + "] " + process.pid());
+                                jobCounter++;
+                            } else {
+                                process.waitFor();
+                            }
                         } catch (Exception e) {
                             System.err.println(command + ": command not found");
                         }
