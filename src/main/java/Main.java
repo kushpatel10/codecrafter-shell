@@ -25,10 +25,45 @@ public class Main {
         }
     }
 
+    private static void reapBackgroundJobs() {
+        boolean anyDone = false;
+        for (Job job : jobsList) {
+            if (job.status.equals("Running") && job.process != null && !job.process.isAlive()) {
+                job.status = "Done";
+                anyDone = true;
+            }
+        }
+
+        if (!anyDone) {
+            return;
+        }
+
+        for (int i = 0; i < jobsList.size(); i++) {
+            Job job = jobsList.get(i);
+            if (job.status.equals("Done")) {
+                char marker = ' ';
+                if (i == jobsList.size() - 1) {
+                    marker = '+';
+                } else if (i == jobsList.size() - 2) {
+                    marker = '-';
+                }
+                String displayCommand = job.command;
+                if (displayCommand.endsWith("&")) {
+                    displayCommand = displayCommand.substring(0, displayCommand.length() - 1).trim();
+                }
+                String statusField = String.format("%-24s", job.status);
+                System.out.println("[" + job.id + "]" + marker + "  " + statusField + displayCommand);
+            }
+        }
+
+        jobsList.removeIf(job -> job.status.equals("Done"));
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
 
         while (true) {
+            reapBackgroundJobs();
             System.out.print("$ ");
             if (!sc.hasNextLine()) {
                 break;
