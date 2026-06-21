@@ -82,6 +82,25 @@ public class Main {
         jobsList.removeIf(job -> job.status.equals("Done"));
     }
 
+    private static List<String> getSelfCommand(String builtin, List<String> args) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("java");
+        cmd.add("--enable-native-access=ALL-UNNAMED");
+        cmd.add("--enable-preview");
+        try {
+            String jarPath = new File(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getAbsolutePath();
+            cmd.add("-jar");
+            cmd.add(jarPath);
+        } catch (Exception e) {
+            cmd.add("-jar");
+            cmd.add("/tmp/codecrafters-build-shell-java/codecrafters-shell.jar");
+        }
+        cmd.add("_run_builtin");
+        cmd.add(builtin);
+        cmd.addAll(args);
+        return cmd;
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
 
@@ -183,13 +202,20 @@ public class Main {
                     List<ProcessBuilder> builders = new ArrayList<>();
                     for (int i = 0; i < pipelineCommands.size(); i++) {
                         PipelineCommand plc = pipelineCommands.get(i);
-                        String plcPath = getExecutablePath(plc.cleanArgs.get(0));
-                        if (plcPath == null) {
-                            System.err.println(plc.cleanArgs.get(0) + ": command not found");
-                            builders.clear();
-                            break;
+                        String cmdName = plc.cleanArgs.get(0);
+                        List<String> finalArgs;
+                        if (isBuiltin(cmdName)) {
+                            finalArgs = getSelfCommand(cmdName, plc.cleanArgs.subList(1, plc.cleanArgs.size()));
+                        } else {
+                            String plcPath = getExecutablePath(cmdName);
+                            if (plcPath == null) {
+                                System.err.println(cmdName + ": command not found");
+                                builders.clear();
+                                break;
+                            }
+                            finalArgs = plc.cleanArgs;
                         }
-                        ProcessBuilder pb = new ProcessBuilder(plc.cleanArgs);
+                        ProcessBuilder pb = new ProcessBuilder(finalArgs);
                         pb.directory(new File(System.getProperty("user.dir")));
 
                         if (i == 0) {
