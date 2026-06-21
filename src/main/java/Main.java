@@ -152,8 +152,20 @@ public class Main {
                     }
                 }
             } else if (c == '\\') {
-                if (inSingleQuotes || inDoubleQuotes) {
+                if (inSingleQuotes) {
                     currentArg.append(c);
+                } else if (inDoubleQuotes) {
+                    if (i + 1 < input.length()) {
+                        char nextChar = input.charAt(i + 1);
+                        if (nextChar == '"' || nextChar == '\\' || nextChar == '$' || nextChar == '`') {
+                            i++;
+                            currentArg.append(nextChar);
+                        } else {
+                            currentArg.append(c);
+                        }
+                    } else {
+                        currentArg.append(c);
+                    }
                 } else {
                     if (i + 1 < input.length()) {
                         i++;
