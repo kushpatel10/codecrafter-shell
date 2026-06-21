@@ -151,6 +151,19 @@ public class Main {
                         currentArg = new StringBuilder();
                     }
                 }
+            } else if (c == '\\') {
+                if (inSingleQuotes || inDoubleQuotes) {
+                    currentArg.append(c);
+                } else {
+                    if (i + 1 < input.length()) {
+                        i++;
+                        char nextChar = input.charAt(i);
+                        if (currentArg == null) {
+                            currentArg = new StringBuilder();
+                        }
+                        currentArg.append(nextChar);
+                    }
+                }
             } else if (Character.isWhitespace(c)) {
                 if (inSingleQuotes || inDoubleQuotes) {
                     currentArg.append(c);
