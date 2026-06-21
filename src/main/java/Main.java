@@ -102,6 +102,38 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("_run_builtin")) {
+            String builtin = args[1];
+            List<String> cleanArgs = new ArrayList<>();
+            for (int i = 2; i < args.length; i++) {
+                cleanArgs.add(args[i]);
+            }
+            if (builtin.equals("echo")) {
+                for (int i = 0; i < cleanArgs.size(); i++) {
+                    System.out.print(cleanArgs.get(i));
+                    if (i < cleanArgs.size() - 1) {
+                        System.out.print(" ");
+                    }
+                }
+                System.out.println();
+            } else if (builtin.equals("type")) {
+                String targetCmd = cleanArgs.size() > 0 ? cleanArgs.get(0) : "";
+                if (isBuiltin(targetCmd)) {
+                    System.out.println(targetCmd + " is a shell builtin");
+                } else {
+                    String path = getExecutablePath(targetCmd);
+                    if (path != null) {
+                        System.out.println(targetCmd + " is " + path);
+                    } else {
+                        System.out.println(targetCmd + ": not found");
+                    }
+                }
+            } else if (builtin.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+            }
+            System.exit(0);
+        }
+
         Scanner sc = new Scanner(System.in);
 
         while (true) {
