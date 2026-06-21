@@ -25,6 +25,35 @@ public class Main {
                 System.out.println(arg);
             } else if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
+            } else if (command.equals("cd")) {
+                String targetDir = arg.trim();
+                if (targetDir.isEmpty() || targetDir.equals("~")) {
+                    targetDir = System.getenv("HOME");
+                    if (targetDir == null) {
+                        targetDir = System.getProperty("user.home");
+                    }
+                } else if (targetDir.startsWith("~/")) {
+                    String home = System.getenv("HOME");
+                    if (home == null) {
+                        home = System.getProperty("user.home");
+                    }
+                    targetDir = home + targetDir.substring(1);
+                }
+
+                File dir = new File(targetDir);
+                if (!dir.isAbsolute()) {
+                    dir = new File(System.getProperty("user.dir"), targetDir);
+                }
+
+                if (dir.exists() && dir.isDirectory()) {
+                    try {
+                        System.setProperty("user.dir", dir.getCanonicalPath());
+                    } catch (Exception e) {
+                        System.setProperty("user.dir", dir.getAbsolutePath());
+                    }
+                } else {
+                    System.out.println("cd: " + targetDir + ": No such file or directory");
+                }
             } else if (command.equals("type")) {
                 String targetCmd = arg.trim();
                 if (isBuiltin(targetCmd)) {
@@ -43,6 +72,7 @@ public class Main {
                     try {
                         String[] cmdArgs = input.split("\\s+");
                         ProcessBuilder pb = new ProcessBuilder(cmdArgs);
+                        pb.directory(new File(System.getProperty("user.dir")));
                         pb.inheritIO();
                         Process process = pb.start();
                         process.waitFor();
@@ -57,12 +87,15 @@ public class Main {
     }
 
     private static boolean isBuiltin(String cmd) {
-        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd");
+        return cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd");
     }
 
     private static String getExecutablePath(String command) {
         if (command.contains("/") || command.contains(File.separator)) {
             File file = new File(command);
+            if (!file.isAbsolute()) {
+                file = new File(System.getProperty("user.dir"), command);
+            }
             if (file.exists() && file.canExecute() && file.isFile()) {
                 return file.getAbsolutePath();
             }
