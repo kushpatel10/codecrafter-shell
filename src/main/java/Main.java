@@ -129,16 +129,30 @@ public class Main {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentArg = null;
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
             if (c == '\'') {
-                inSingleQuotes = !inSingleQuotes;
-                if (currentArg == null) {
-                    currentArg = new StringBuilder();
+                if (inDoubleQuotes) {
+                    currentArg.append(c);
+                } else {
+                    inSingleQuotes = !inSingleQuotes;
+                    if (currentArg == null) {
+                        currentArg = new StringBuilder();
+                    }
+                }
+            } else if (c == '"') {
+                if (inSingleQuotes) {
+                    currentArg.append(c);
+                } else {
+                    inDoubleQuotes = !inDoubleQuotes;
+                    if (currentArg == null) {
+                        currentArg = new StringBuilder();
+                    }
                 }
             } else if (Character.isWhitespace(c)) {
-                if (inSingleQuotes) {
+                if (inSingleQuotes || inDoubleQuotes) {
                     currentArg.append(c);
                 } else {
                     if (currentArg != null) {
