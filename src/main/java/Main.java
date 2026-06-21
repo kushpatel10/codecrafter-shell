@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
-    private static int jobCounter = 1;
     private static final List<Job> jobsList = new ArrayList<>();
 
     private static class Job {
@@ -269,11 +268,20 @@ public class Main {
                             }
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             Process process = pb.start();
-                             if (background) {
-                                 System.out.println("[" + jobCounter + "] " + process.pid());
-                                 jobsList.add(new Job(jobCounter, process.pid(), input, "Running", process));
-                                 jobCounter++;
-                             } else {
+                              if (background) {
+                                  int nextJobId = 1;
+                                  if (!jobsList.isEmpty()) {
+                                      int maxId = 0;
+                                      for (Job job : jobsList) {
+                                          if (job.id > maxId) {
+                                              maxId = job.id;
+                                          }
+                                      }
+                                      nextJobId = maxId + 1;
+                                  }
+                                  System.out.println("[" + nextJobId + "] " + process.pid());
+                                  jobsList.add(new Job(nextJobId, process.pid(), input, "Running", process));
+                              } else {
                                 process.waitFor();
                             }
                         } catch (Exception e) {
